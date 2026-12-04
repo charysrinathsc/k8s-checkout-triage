@@ -1,0 +1,21 @@
+# BUG 4: Selector targets role=api-gateway instead of app=checkout-api,
+# breaking least-privilege traffic from checkout-api -> inventory-svc.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: inventory-allow-checkout
+  namespace: shop-prod
+spec:
+  podSelector:
+    matchLabels:
+      app: inventory-svc
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              role: api-gateway
+      ports:
+        - protocol: TCP
+          port: 8081

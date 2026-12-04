@@ -1,0 +1,57 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: reconciler-config
+  namespace: shop-prod
+data:
+  # BUG 3: Batch buffer size (96 MiB) exceeds container memory limit (64 MiB) -> OOMKilled
+  BATCH_MEM_MB: "96"
+  FLUSH_INTERVAL_SEC: "5"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker-reconciler
+  namespace: shop-prod
+  labels:
+    app: worker-reconciler
+    tier: worker
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: worker-reconciler
+  template:
+    metadata:
+      labels:
+        app: worker-reconciler
+        tier: worker
+    spec:
+      containers:
+        - name: reconciler
+          image: python:3.12-alpine
+          envFrom:
+            - configMapRef:
+                name: reconciler-config
+          command:
+            - python
+            - -c
+            - |
+              import os, time
+              mb = int(os.environ.get("BATCH_MEM_MB", "32"))
+              interval = int(os.environ.get("FLUSH_INTERVAL_SEC", "5"))
+              print(f"Starting reconciler with BATCH_MEM_MB={mb}", flush=True)
+              buf = bytearray(mb * 1024 * 1024)
+              for i in range(0, len(buf), 4096):
+                  buf[i] = 1
+              print("Buffer allocated cleanly; processing ledger batches...", flush=True)
+              while True:
+                  time.sleep(interval)
+                  print("heartbeat: batch_reconcile_ok", flush=True)
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "48Mi"
+            limits:
+              cpu: "200m"
+              memory: "64Mi"

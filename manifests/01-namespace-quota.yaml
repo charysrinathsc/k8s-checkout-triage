@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: shop-prod
+  labels:
+    env: prod
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: shop-prod-quota
+  namespace: shop-prod
+spec:
+  hard:
+    requests.cpu: "1"
+    limits.cpu: "2"
+    requests.memory: "384Mi"
+    limits.memory: "512Mi"
+    pods: "10"

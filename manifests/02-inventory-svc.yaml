@@ -1,0 +1,67 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: inventory-svc
+  namespace: shop-prod
+  labels:
+    app: inventory-svc
+    tier: data
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: inventory-svc
+  template:
+    metadata:
+      labels:
+        app: inventory-svc
+        tier: data
+    spec:
+      containers:
+        - name: inventory
+          image: python:3.12-alpine
+          command:
+            - python
+            - -c
+            - |
+              import json
+              from http.server import BaseHTTPRequestHandler, HTTPServer
+              class H(BaseHTTPRequestHandler):
+                  def do_GET(self):
+                      if self.path == "/healthz":
+                          self.send_response(200); self.end_headers(); self.wfile.write(b"ok")
+                      elif self.path == "/stock":
+                          body = json.dumps({"sku": "SKU-100", "available": 42}).encode()
+                          self.send_response(200); self.send_header("Content-Type", "application/json")
+                          self.end_headers(); self.wfile.write(body)
+                      else:
+                          self.send_response(404); self.end_headers()
+              HTTPServer(("0.0.0.0", 8081), H).serve_forever()
+          ports:
+            - containerPort: 8081
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "150m"
+              memory: "96Mi"
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8081
+            initialDelaySeconds: 3
+            periodSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: inventory-svc
+  namespace: shop-prod
+spec:
+  selector:
+    app: inventory-svc
+  ports:
+    - name: http
+      port: 8081
+      targetPort: 8081
